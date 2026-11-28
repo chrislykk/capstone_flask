@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Receive Inventory | HRS</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 32rem; margin: 2rem auto; padding: 0 1rem; color: #222; }
+    h1 { font-size: 1.5rem; margin-bottom: 1rem; }
+    label { display: block; margin-top: 1rem; font-weight: 600; }
+    input, select { font-size: 1rem; padding: 0.4rem; width: 100%; box-sizing: border-box; margin-top: 0.25rem; }
+    button { margin-top: 1.5rem; font-size: 1rem; padding: 0.5rem 1.25rem; }
+    .error { color: #b00020; }
+    .hint { color: #666; font-size: 0.9rem; margin-top: 0.25rem; }
+  </style>
+</head>
+<body>
+  <h1>Receive units</h1>
+  <p><a href="{{ url_for('inventory.index') }}">Back to inventory</a></p>
+
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+  <form method="post">
+    <label for="product_id">Product</label>
+    <select name="product_id" id="product_id" required>
+      <option value="">Choose a product</option>
+      {% for p in products %}
+        <option value="{{ p.ProductID }}" {% if form.get('product_id') == p.ProductID|string %}selected{% endif %}>
+          {{ p.Brand }} {{ p.ProductDescription }} ({{ p.ModelNumber }})
+        </option>
+      {% endfor %}
+    </select>
+
+    <label for="location_id">Branch</label>
+    <select name="location_id" id="location_id" required>
+      <option value="">Choose a branch</option>
+      {% for loc in locations %}
+        <option value="{{ loc.LocationID }}" {% if form.get('location_id') == loc.LocationID|string %}selected{% endif %}>
+          {{ loc.LocationName }}
+        </option>
+      {% endfor %}
+    </select>
+
+    <label for="quantity">Quantity</label>
+    <input type="number" name="quantity" id="quantity" min="1" max="{{ max_receive }}" step="1" required value="{{ form.get('quantity', '1') }}">
+    <p class="hint">Each unit is stored on its own row so it can be sold separately.</p>
+
+    <label for="serial_number">Serial number (optional)</label>
+    <input type="text" name="serial_number" id="serial_number" maxlength="30" value="{{ form.get('serial_number', '') }}">
+    <p class="hint">Only for a single unit. Leave it blank when receiving more than one.</p>
+
+    <button type="submit">Receive units</button>
+  </form>
+</body>
+</html>

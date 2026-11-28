@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Record Payment | HRS</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 32rem; margin: 2rem auto; padding: 0 1rem; color: #222; }
+    h1 { font-size: 1.5rem; margin-bottom: 1rem; }
+    label { display: block; margin-top: 1rem; font-weight: 600; }
+    input, select { font-size: 1rem; padding: 0.4rem; width: 100%; box-sizing: border-box; margin-top: 0.25rem; }
+    button { margin-top: 1.5rem; font-size: 1rem; padding: 0.5rem 1.25rem; }
+    .error { color: #b00020; }
+    .hint { color: #666; font-size: 0.9rem; margin-top: 0.25rem; }
+  </style>
+</head>
+<body>
+  <h1>Record a payment</h1>
+  <p><a href="{{ url_for('payments.index') }}">Back to payments</a></p>
+
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+  <form method="post">
+    <label for="customer_id">Customer</label>
+    <select name="customer_id" id="customer_id" required>
+      <option value="">Choose a customer</option>
+      {% for c in customers %}
+        <option value="{{ c.CustomerID }}" {% if form.get('customer_id') == c.CustomerID|string %}selected{% endif %}>
+          {{ c.LastName }}, {{ c.FirstName }}
+        </option>
+      {% endfor %}
+    </select>
+
+    <label for="applies_to">Applied to</label>
+    <select name="applies_to" id="applies_to">
+      <option value="">Account credit (not tied to an order or job)</option>
+      <optgroup label="Orders">
+        {% for o in orders %}
+          <option value="order:{{ o.OrderID }}" {% if form.get('applies_to') == 'order:' ~ o.OrderID %}selected{% endif %}>
+            Order {{ o.OrderID }} &middot; {{ o.FirstName }} {{ o.LastName }} &middot; {{ o.OrderDate }} &middot; ${{ "%.2f"|format(o.Total) }}
+          </option>
+        {% endfor %}
+      </optgroup>
+      <optgroup label="Jobs">
+        {% for j in jobs %}
+          <option value="job:{{ j.JobID }}" {% if form.get('applies_to') == 'job:' ~ j.JobID %}selected{% endif %}>
+            Job {{ j.JobID }} &middot; {{ j.FirstName }} {{ j.LastName }} &middot; {{ j.JobDescription }} &middot; ${{ "%.2f"|format(j.Estimate) }}
+          </option>
+        {% endfor %}
+      </optgroup>
+    </select>
+    <p class="hint">The order or job must belong to the customer chosen above.</p>
+
+    <label for="payment_date">Payment date</label>
+    <input type="date" name="payment_date" id="payment_date" required value="{{ form.get('payment_date', '') }}">
+
+    <label for="amount">Amount</label>
+    <input type="number" name="amount" id="amount" min="0.01" step="0.01" required value="{{ form.get('amount', '') }}">
+
+    <label for="payment_method">Payment method</label>
+    <select name="payment_method" id="payment_method" required>
+      <option value="">Choose a method</option>
+      {% for m in methods %}
+        <option value="{{ m }}" {% if form.get('payment_method') == m %}selected{% endif %}>{{ m }}</option>
+      {% endfor %}
+    </select>
+
+    <button type="submit">Record payment</button>
+  </form>
+</body>
+</html>

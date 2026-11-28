@@ -5,11 +5,15 @@ import pymysql
 from flask import Flask, redirect, render_template, request, url_for, session
 from werkzeug.security import check_password_hash
 from reports import reports_bp
+from payments import payments_bp, amount_paid
+from inventory import inventory_bp
 
 app = Flask(__name__)
 
 app.secret_key = os.environ["SECRET_KEY"]
 app.register_blueprint(reports_bp)
+app.register_blueprint(payments_bp)
+app.register_blueprint(inventory_bp)
 
 def get_connection():
     # Credentials come from environment variables (or a .env file when running locally).
@@ -146,6 +150,79 @@ def add_employee():
     return render_template("add_employee.html", locations=locations, error=error, form=request.form, today=today)
 
 
+@app.route("/employees/<int:employee_id>/edit", methods=["GET", "POST"])
+def edit_employee(employee_id):
+    # GET shows the form filled in with what is already stored. POST saves the changes.
+    error = None
+    form = {}
+
+    conn = get_connection()
+    try:
+        if request.method == "POST":
+            form = request.form  # keep what was typed so nothing is lost on an error
+            location_id = request.form.get("location_id", type=int)
+            first_name = request.form.get("first_name", "").strip()
+            last_name = request.form.get("last_name", "").strip()
+            job_title = request.form.get("job_title", "").strip()
+            phone = request.form.get("phone", "").strip()
+            email = request.form.get("email", "").strip()
+            hire_date = request.form.get("hire_date", "").strip()  # arrives as YYYY-MM-DD
+
+            if all([location_id, first_name, last_name, job_title, phone, email, hire_date]):
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        UPDATE tblemployees
+                        SET LocationID = %s, FirstName = %s, LastName = %s,
+                            JobTitle = %s, Phone = %s, Email = %s, HireDate = %s
+                        WHERE EmployeeID = %s
+                        """,
+                        (location_id, first_name, last_name, job_title, phone, email,
+                         hire_date, employee_id),
+                    )
+                conn.commit()  # Nothing is saved until this runs
+
+                # Back to the list for whichever branch the employee is in now
+                return redirect(url_for("employees", location_id=location_id))
+
+            error = "Fill in every field."
+        else:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT LocationID, FirstName, LastName, JobTitle, Phone, Email, HireDate
+                    FROM tblemployees
+                    WHERE EmployeeID = %s
+                    """,
+                    (employee_id,),
+                )
+                row = cur.fetchone()
+            if not row:
+                return "Employee not found", 404
+
+            # The template reads everything as text, so the stored values are
+            # converted to strings under the same names the form fields use
+            form = {
+                "location_id": str(row["LocationID"]),
+                "first_name": row["FirstName"] or "",
+                "last_name": row["LastName"] or "",
+                "job_title": row["JobTitle"] or "",
+                "phone": row["Phone"] or "",
+                "email": row["Email"] or "",
+                "hire_date": row["HireDate"].isoformat() if row["HireDate"] else "",
+            }
+
+        with conn.cursor() as cur:
+            locations = get_locations(cur)
+    finally:
+        conn.close()
+
+    return render_template(
+        "edit_employee.html",
+        employee_id=employee_id, locations=locations, error=error, form=form,
+    )
+
+
 STATES = ["AZ", "NV", "NM"]  # HRS service area
 
 
@@ -210,6 +287,73 @@ def add_customer():
 
     return render_template("add_customer.html", states=STATES, error=error, form=request.form)
 
+@app.route("/customers/<int:customer_id>/edit", methods=["GET", "POST"])
+def edit_customer(customer_id):
+    # GET shows the form filled in with what is already stored. POST saves the changes.
+    error = None
+    form = {}
+    fields = ["first_name", "last_name", "phone", "email", "street", "city", "state", "zip"]
+
+    conn = get_connection()
+    try:
+        if request.method == "POST":
+            form = request.form  # keep what was typed so nothing is lost on an error
+            values = {f: request.form.get(f, "").strip() for f in fields}
+
+            if not all(values.values()):
+                error = "Fill in every field."
+            elif values["state"] not in STATES:
+                error = "Choose a state from the list."
+            else:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        UPDATE tblcustomers
+                        SET FirstName = %s, LastName = %s, Phone = %s, Email = %s,
+                            Street = %s, City = %s, State = %s, Zip = %s
+                        WHERE CustomerID = %s
+                        """,
+                        tuple(values[f] for f in fields) + (customer_id,),
+                    )
+                conn.commit()  # Nothing is saved until this runs
+
+                # Show the list filtered to this customer's last name
+                return redirect(url_for("customers", q=values["last_name"]))
+        else:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT FirstName, LastName, Phone, Email, Street, City, State, Zip
+                    FROM tblcustomers
+                    WHERE CustomerID = %s
+                    """,
+                    (customer_id,),
+                )
+                row = cur.fetchone()
+            if not row:
+                return "Customer not found", 404
+
+            # The template reads everything as text, so the stored values are
+            # converted to strings under the same names the form fields use
+            form = {
+                "first_name": row["FirstName"] or "",
+                "last_name": row["LastName"] or "",
+                "phone": row["Phone"] or "",
+                "email": row["Email"] or "",
+                "street": row["Street"] or "",
+                "city": row["City"] or "",
+                "state": row["State"] or "",
+                "zip": row["Zip"] or "",
+            }
+    finally:
+        conn.close()
+
+    return render_template(
+        "edit_customer.html",
+        customer_id=customer_id, states=STATES, error=error, form=form,
+    )
+
+
 @app.route("/products")
 def products():
     conn = get_connection()
@@ -267,6 +411,79 @@ def add_products():
         conn.close()
 
     return render_template("add_products.html", vendors=vendors, error=error, form=request.form)
+
+@app.route("/products/<int:product_id>/edit", methods=["GET", "POST"])
+def edit_product(product_id):
+    # GET shows the form filled in with what is already stored. POST saves the changes.
+    error = None
+    form = {}
+    fields = ["model_number", "brand", "product_description", "category", "cost", "list_price"]
+
+    conn = get_connection()
+    try:
+        if request.method == "POST":
+            form = request.form  # keep what was typed so nothing is lost on an error
+            vendor_id = request.form.get("vendor_id", type=int)
+            values = {f: request.form.get(f, "").strip() for f in fields}
+
+            if not vendor_id or not all(values.values()):
+                error = "Fill in every field."
+            else:
+                try:
+                    float(values["cost"])
+                    float(values["list_price"])
+                except ValueError:
+                    error = "Cost and list price must be numbers."
+
+            if not error:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        UPDATE tblproducts
+                        SET VendorID = %s, ModelNumber = %s, Brand = %s,
+                            ProductDescription = %s, Category = %s, Cost = %s, ListPrice = %s
+                        WHERE ProductID = %s
+                        """,
+                        (vendor_id,) + tuple(values[f] for f in fields) + (product_id,),
+                    )
+                conn.commit()  # Nothing is saved until this runs
+                return redirect(url_for("products"))
+        else:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT VendorID, ModelNumber, Brand, ProductDescription, Category, Cost, ListPrice
+                    FROM tblproducts
+                    WHERE ProductID = %s
+                    """,
+                    (product_id,),
+                )
+                row = cur.fetchone()
+            if not row:
+                return "Product not found", 404
+
+            # The template reads everything as text, so the stored values are
+            # converted to strings under the same names the form fields use
+            form = {
+                "vendor_id": str(row["VendorID"]) if row["VendorID"] else "",
+                "model_number": row["ModelNumber"] or "",
+                "brand": row["Brand"] or "",
+                "product_description": row["ProductDescription"] or "",
+                "category": row["Category"] or "",
+                "cost": str(row["Cost"]) if row["Cost"] is not None else "",
+                "list_price": str(row["ListPrice"]) if row["ListPrice"] is not None else "",
+            }
+
+        with conn.cursor() as cur:
+            vendors = get_vendors(cur)
+    finally:
+        conn.close()
+
+    return render_template(
+        "edit_products.html",
+        product_id=product_id, vendors=vendors, error=error, form=form,
+    )
+
 
 ORDER_STATUSES = ["Open", "Delivered", "Cancelled"]  # Matches the enum on tblorders
 
@@ -453,6 +670,7 @@ def order_detail(order_id):
             cur.execute(
                 """
                 SELECT o.OrderID, o.OrderDate, o.OrderStatus, o.TaxRate, o.DeliveryCharge,
+                       c.CustomerID,
                        c.FirstName AS CustFirst, c.LastName AS CustLast, c.Phone, c.Email,
                        c.Street, c.City, c.State, c.Zip,
                        l.LocationName,
@@ -482,17 +700,20 @@ def order_detail(order_id):
             )
             items = cur.fetchall()
             products = get_products(cur)
+            paid = amount_paid(cur, "OrderID", order_id)
     finally:
         conn.close()
 
     subtotal = sum(i["Quantity"] * i["UnitPrice"] for i in items)
     tax = subtotal * order["TaxRate"]
     total = subtotal + tax + order["DeliveryCharge"]
+    balance = total - paid  # Negative means the customer has overpaid
 
     return render_template(
         "order_detail.html",
         order=order, items=items, products=products, statuses=ORDER_STATUSES,
-        subtotal=subtotal, tax=tax, total=total, error=error, form=request.form,
+        subtotal=subtotal, tax=tax, total=total, paid=paid, balance=balance,
+        error=error, form=request.form,
     )
 
 
@@ -668,6 +889,7 @@ def job_detail(job_id):
             cur.execute(
                 """
                 SELECT j.JobID, j.JobDescription, j.JobStatus, j.BidDate, j.StartDate, j.CompletionDate,
+                       c.CustomerID,
                        c.FirstName AS CustFirst, c.LastName AS CustLast, c.Phone, c.Email,
                        c.Street, c.City, c.State, c.Zip,
                        l.LocationName,
@@ -698,6 +920,7 @@ def job_detail(job_id):
             )
             lines = cur.fetchall()
             services = get_services(cur)
+            paid = amount_paid(cur, "JobID", job_id)
     finally:
         conn.close()
 
@@ -709,11 +932,13 @@ def job_detail(job_id):
             line["LineTotal"] = None
     estimate = sum(line["LineTotal"] for line in lines if line["LineTotal"] is not None)
     unpriced = any(line["LineTotal"] is None for line in lines)
+    balance = estimate - paid  # Negative means the customer has overpaid
 
     return render_template(
         "job_detail.html",
         job=job, lines=lines, services=services, statuses=JOB_STATUSES,
-        estimate=estimate, unpriced=unpriced, error=error, form=request.form,
+        estimate=estimate, unpriced=unpriced, paid=paid, balance=balance,
+        error=error, form=request.form,
     )
 
 

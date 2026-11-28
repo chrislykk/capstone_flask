@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manage Inventory | HRS</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 72rem; margin: 2rem auto; padding: 0 1rem; color: #222; }
+    h1 { font-size: 1.5rem; margin-bottom: 1rem; }
+    select, button { font-size: 1rem; padding: 0.3rem 0.5rem; }
+    label { margin-right: 0.25rem; }
+    .filters p { margin: 0.5rem 0; }
+    .table-wrap { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; margin-top: 1.5rem; }
+    th, td { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid #ddd; white-space: nowrap; }
+    th { background: #f2f4f7; }
+    .count { color: #666; margin-top: 1.5rem; }
+    .sold { color: #666; }
+  </style>
+</head>
+<body>
+  <h1>Manage Inventory</h1>
+  <p><a href="{{ url_for('index') }}">Staff portal</a> | <a href="{{ url_for('inventory.receive') }}">Receive units</a> | <a href="/logout">Log out</a></p>
+
+  <form method="get" action="{{ url_for('inventory.index') }}" class="filters">
+    <p>
+      <label for="location_id">Branch</label>
+      <select name="location_id" id="location_id">
+        <option value="">All branches</option>
+        {% for loc in locations %}
+          <option value="{{ loc.LocationID }}" {% if loc.LocationID == location_id %}selected{% endif %}>
+            {{ loc.LocationName }}
+          </option>
+        {% endfor %}
+      </select>
+
+      <label for="product_id">Product</label>
+      <select name="product_id" id="product_id">
+        <option value="">All products</option>
+        {% for p in products %}
+          <option value="{{ p.ProductID }}" {% if p.ProductID == product_id %}selected{% endif %}>
+            {{ p.Brand }} {{ p.ProductDescription }} ({{ p.ModelNumber }})
+          </option>
+        {% endfor %}
+      </select>
+
+      <label for="status">Status</label>
+      <select name="status" id="status">
+        <option value="">All statuses</option>
+        {% for s in statuses %}
+          <option value="{{ s }}" {% if s == status %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+
+      <button type="submit">Show units</button>
+      <a href="{{ url_for('inventory.index') }}">Clear</a>
+    </p>
+  </form>
+
+  {% if items %}
+    <p class="count">{{ items|length }} unit{{ "s" if items|length != 1 }} &middot; {{ in_stock }} in stock &middot; {{ sold }} sold</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Brand</th><th>Description</th><th>Model</th><th>Branch</th><th>Serial</th><th>Status</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for i in items %}
+            <tr>
+              <td>{{ i.InventoryItemID }}</td>
+              <td>{{ i.Brand }}</td>
+              <td>{{ i.ProductDescription }}</td>
+              <td>{{ i.ModelNumber }}</td>
+              <td>{{ i.LocationName }}</td>
+              <td>{{ i.SerialNumber or "" }}</td>
+              <td {% if i.ItemStatus == "Sold" %}class="sold"{% endif %}>{{ i.ItemStatus }}</td>
+              <td>
+                <form method="post" action="{{ url_for('inventory.index') }}">
+                  <input type="hidden" name="item_id" value="{{ i.InventoryItemID }}">
+                  <input type="hidden" name="status" value="{{ "Sold" if i.ItemStatus == "In Stock" else "In Stock" }}">
+                  <input type="hidden" name="location_id" value="{{ location_id or '' }}">
+                  <input type="hidden" name="product_id" value="{{ product_id or '' }}">
+                  <input type="hidden" name="filter_status" value="{{ status }}">
+                  <button type="submit">{{ "Mark sold" if i.ItemStatus == "In Stock" else "Mark in stock" }}</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="count">No units match these filters.</p>
+  {% endif %}
+</body>
+</html>

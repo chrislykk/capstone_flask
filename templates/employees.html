@@ -38,7 +38,7 @@
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>ID</th><th>Name</th><th>Job title</th><th>Phone</th><th>Email</th><th>Hire date</th></tr>
+            <tr><th>ID</th><th>Name</th><th>Job title</th><th>Phone</th><th>Email</th><th>Hire date</th><th></th></tr>
           </thead>
           <tbody>
             {% for e in staff %}
@@ -49,6 +49,7 @@
                 <td>{{ e.Phone or "" }}</td>
                 <td>{{ e.Email or "" }}</td>
                 <td>{{ e.HireDate or "" }}</td>
+                <td><a href="{{ url_for('edit_employee', employee_id=e.EmployeeID) }}">Edit</a></td>
               </tr>
             {% endfor %}
           </tbody>

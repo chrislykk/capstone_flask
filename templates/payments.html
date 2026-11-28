@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Payments | HRS</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 64rem; margin: 2rem auto; padding: 0 1rem; color: #222; }
+    h1 { font-size: 1.5rem; margin-bottom: 1rem; }
+    .table-wrap { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; margin-top: 1.5rem; }
+    th, td { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid #ddd; white-space: nowrap; }
+    th { background: #f2f4f7; }
+    .num { text-align: right; }
+    tfoot td { border-bottom: none; font-weight: 600; border-top: 2px solid #ccc; }
+    .count { color: #666; margin-top: 1.5rem; }
+  </style>
+</head>
+<body>
+  <h1>Payments{% if customer %} for {{ customer.FirstName }} {{ customer.LastName }}{% endif %}</h1>
+  <p><a href="{{ url_for('index') }}">Staff portal</a> | <a href="{{ url_for('payments.add_payment') }}">Record a payment</a> | <a href="/logout">Log out</a></p>
+
+  {% if customer %}<p><a href="{{ url_for('payments.index') }}">Show all payments</a></p>{% endif %}
+
+  {% if payments %}
+    <p class="count">{{ payments|length }} payment{{ "s" if payments|length != 1 }}</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Date</th><th>Customer</th><th>Applied to</th><th>Method</th><th class="num">Amount</th></tr>
+        </thead>
+        <tbody>
+          {% for p in payments %}
+            <tr>
+              <td>{{ p.PaymentID }}</td>
+              <td>{{ p.PaymentDate }}</td>
+              <td>{{ p.FirstName }} {{ p.LastName }}</td>
+              <td>
+                {% if p.OrderID %}
+                  <a href="{{ url_for('order_detail', order_id=p.OrderID) }}">Order {{ p.OrderID }}</a>
+                {% elif p.JobID %}
+                  <a href="{{ url_for('job_detail', job_id=p.JobID) }}">Job {{ p.JobID }}</a>
+                {% else %}
+                  Account credit
+                {% endif %}
+              </td>
+              <td>{{ p.PaymentMethod }}</td>
+              <td class="num">${{ "%.2f"|format(p.Amount) }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr><td colspan="5" class="num">Total</td><td class="num">${{ "%.2f"|format(total) }}</td></tr>
+        </tfoot>
+      </table>
+    </div>
+  {% else %}
+    <p class="count">No payments recorded{% if customer %} for this customer{% endif %}.</p>
+  {% endif %}
+</body>
+</html>

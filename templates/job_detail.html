@@ -75,6 +75,8 @@
         </tbody>
         <tfoot>
           <tr><td colspan="4" class="num">Estimate</td><td class="num">${{ "%.2f"|format(estimate) }}</td></tr>
+          <tr><td colspan="4" class="num">Paid</td><td class="num">${{ "%.2f"|format(paid) }}</td></tr>
+          <tr><td colspan="4" class="num">Balance due</td><td class="num">${{ "%.2f"|format(balance) }}</td></tr>
         </tfoot>
       </table>
     </div>
@@ -82,6 +84,17 @@
   {% else %}
     <p class="count">No services on this job yet.</p>
   {% endif %}
+
+  <h2>Payments</h2>
+  <p>
+    Paid so far: ${{ "%.2f"|format(paid) }} &middot;
+    Balance due: ${{ "%.2f"|format(balance) }}
+  </p>
+  <p>
+    <a href="{{ url_for('payments.add_payment', job_id=job.JobID) }}">Record a payment</a> |
+    <a href="{{ url_for('payments.index', customer_id=job.CustomerID) }}">All payments from this customer</a>
+  </p>
+  {% if unpriced %}<p class="hint">The balance is against the estimate above, so it leaves out any line that isn't priced.</p>{% endif %}
 
   <h2>Add a service</h2>
   <form method="post">

@@ -76,12 +76,24 @@
           <tr><td colspan="5" class="num">Tax ({{ "%.2f"|format(order.TaxRate * 100) }}%)</td><td class="num">${{ "%.2f"|format(tax) }}</td></tr>
           <tr><td colspan="5" class="num">Delivery</td><td class="num">${{ "%.2f"|format(order.DeliveryCharge) }}</td></tr>
           <tr><td colspan="5" class="num">Total</td><td class="num">${{ "%.2f"|format(total) }}</td></tr>
+          <tr><td colspan="5" class="num">Paid</td><td class="num">${{ "%.2f"|format(paid) }}</td></tr>
+          <tr><td colspan="5" class="num">Balance due</td><td class="num">${{ "%.2f"|format(balance) }}</td></tr>
         </tfoot>
       </table>
     </div>
   {% else %}
     <p class="count">No items on this order yet.</p>
   {% endif %}
+
+  <h2>Payments</h2>
+  <p>
+    Paid so far: ${{ "%.2f"|format(paid) }} &middot;
+    Balance due: ${{ "%.2f"|format(balance) }}
+  </p>
+  <p>
+    <a href="{{ url_for('payments.add_payment', order_id=order.OrderID) }}">Record a payment</a> |
+    <a href="{{ url_for('payments.index', customer_id=order.CustomerID) }}">All payments from this customer</a>
+  </p>
 
   <h2>Add an item</h2>
   <form method="post">

@@ -23,7 +23,7 @@
     <thead>
       <tr>
         <th>ID</th><th>Category</th><th>Brand</th><th>Description</th>
-        <th>Model</th><th>Cost</th><th>List price</th>
+        <th>Model</th><th>Cost</th><th>List price</th><th></th>
       </tr>
     </thead>
     <tbody>
@@ -36,6 +36,7 @@
           <td>{{ p.ModelNumber }}</td>
           <td>${{ "%.2f"|format(p.Cost) }}</td>
           <td>${{ "%.2f"|format(p.ListPrice) }}</td>
+          <td><a href="{{ url_for('edit_product', product_id=p.ProductID) }}">Edit</a></td>
         </tr>
       {% endfor %}
     </tbody>
